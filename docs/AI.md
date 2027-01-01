@@ -15,6 +15,35 @@ Server endpoint: `POST /api/ai/assist` (requires valid CSRF token). UI handles C
    - **Gemini**: Model: `gemini-3.1-flash-lite-preview` (override with `GEMINI_MODEL`).
    - **Auto-detect**: Chooses provider from key prefix (`sk-...` vs `AIza...`/`gsk_...`).
 
+### Use an OpenAI-compatible server
+
+Set these three variables on the **server** and restart your local instance
+(or recreate the Compose service). The address is the API base, including any
+version or proxy path. Atlantis appends `/chat/completions`. A host with no
+path uses `/v1`. Use HTTPS, or HTTP on loopback for local development.
+
+For example, to route a Gemini model through Deftrouter's Chat Completions
+endpoint instead of Google AI Studio, set the following values and supply
+`AI_COMPATIBLE_API_KEY` separately through your deployment's secret settings:
+
+```dotenv
+AI_COMPATIBLE_BASE_URL=https://api.deftrouter.com/v1
+AI_COMPATIBLE_MODEL=google-gemini-3-5-flash-lite
+```
+
+This configuration selects the protocol explicitly, even if the key prefix
+would normally select Gemini. The model ID must be available on your account.
+The example was checked with a simulated response, without a live generation.
+
+- Check the server origin and model in **Settings → AI** before sending a
+  diagram. The server receives your instruction and the current diagram.
+  A syntax correction can make up to two additional requests to the same model.
+- Use a dedicated key. The app won't reuse `AI_API_KEY` or the saved key for
+  this endpoint. Partial settings disable assistance. Redirects are rejected.
+- To restore the previous provider and its settings, remove all three
+  `AI_COMPATIBLE_*` variables and restart. Use a base URL without credentials,
+  a query, a fragment or the final `/chat/completions` suffix.
+
 ## Usage
 
 Open the **AI helper** panel in the editor and enter a prompt.

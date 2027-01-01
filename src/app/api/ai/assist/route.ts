@@ -2,7 +2,7 @@ import { csrfFailureResponse, validateCsrfToken } from '@/lib/csrf';
 import { logApiError } from '@/lib/logger';
 import { getAiApiKey, getAiProvider } from '@/lib/settings';
 import { NextResponse } from 'next/server';
-import { OPENAI_MODEL, GEMINI_MODEL, GEMINI_API_VERSION } from '@/lib/ai/config';
+import { compatibleEndpoint, OPENAI_MODEL, GEMINI_MODEL, GEMINI_API_VERSION } from '@/lib/ai/config';
 
 type DomPurifyLike = {
   addHook: (hook: string, fn: () => void) => void;
@@ -78,6 +78,9 @@ async function getMermaid(): Promise<MermaidInstance> {
 const MAX_SELF_HEAL_ATTEMPTS = 2;
 
 type Provider = 'openai' | 'gemini';
+type Backend =
+  | { provider: 'gemini'; apiKey: string }
+  | { provider: 'openai'; apiKey: string; endpoint: string; model: string };
 
 const SYSTEM_PROMPT = `
 ROLE: You are a Mermaid.js diagram compiler and editor.
@@ -151,30 +154,41 @@ function resolveProvider(apiKey: string, storedProvider: Provider | 'auto'): Pro
   return 'openai';
 }
 
-async function callProvider(
-  apiKey: string,
-  prompt: string,
-  content: string,
-  preferred: Provider | 'auto'
-): Promise<string> {
-  const provider = resolveProvider(apiKey, preferred);
-  if (provider === 'gemini') {
-    return callGemini(apiKey, prompt, content);
+async function resolveBackend(): Promise<Backend | null> {
+  const custom = compatibleEndpoint();
+  if (custom) {
+    if (!custom.valid) throw new Error('Invalid OpenAI-compatible server configuration');
+    return { provider: 'openai', ...custom };
   }
-  return callOpenAI(apiKey, prompt, content);
+
+  const apiKey = await getAiApiKey();
+  if (!apiKey) return null;
+  if (resolveProvider(apiKey, await getAiProvider()) === 'gemini') {
+    return { provider: 'gemini', apiKey };
+  }
+  return {
+    provider: 'openai',
+    endpoint: 'https://api.openai.com/v1/chat/completions',
+    model: OPENAI_MODEL,
+    apiKey,
+  };
 }
 
-async function callOpenAI(apiKey: string, prompt: string, content: string): Promise<string> {
-  const endpoint = 'https://api.openai.com/v1/chat/completions';
+async function callProvider(backend: Backend, prompt: string, content: string): Promise<string> {
+  if (backend.provider === 'gemini') {
+    return callGemini(backend.apiKey, prompt, content);
+  }
+  const { apiKey, endpoint, model } = backend;
   const userPrompt = buildUserPrompt(content, prompt);
   const response = await fetch(endpoint, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: OPENAI_MODEL,
+      model,
       messages: [
         {
           role: 'system',
@@ -191,8 +205,7 @@ async function callOpenAI(apiKey: string, prompt: string, content: string): Prom
   });
 
   if (!response.ok) {
-    const errorBody = await response.text();
-    throw new Error(`openai error: ${response.status} ${errorBody}`);
+    throw new Error(`OpenAI-compatible request failed (HTTP ${response.status})`);
   }
 
   const data = (await response.json()) as {
@@ -267,8 +280,7 @@ async function validateMermaid(content: string): Promise<void> {
 }
 
 async function attemptSelfHeal(
-  apiKey: string,
-  provider: Provider | 'auto',
+  backend: Backend,
   prompt: string,
   originalContent: string,
   candidate: string,
@@ -276,8 +288,8 @@ async function attemptSelfHeal(
 ): Promise<string | null> {
   const healInstruction = `Your previous Mermaid output failed to parse with error: ${errorMessage}. Produce a corrected Mermaid diagram following all prior rules.`;
   const healPrompt = `${prompt}\n\n${healInstruction}`;
+  const healed = await callProvider(backend, healPrompt, originalContent);
   try {
-    const healed = await callProvider(apiKey, healPrompt, originalContent, provider);
     const sanitized = sanitizeMermaidResponse(healed);
     await validateMermaid(sanitized);
     return sanitized;
@@ -292,9 +304,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const apiKey = await getAiApiKey();
-    const storedProvider = await getAiProvider();
-    if (!apiKey) {
+    const backend = await resolveBackend();
+    if (!backend) {
       return NextResponse.json({ error: 'AI key not configured' }, { status: 400 });
     }
 
@@ -305,7 +316,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
     }
 
-    const updatedContent = await callProvider(apiKey, prompt, content, storedProvider);
+    const updatedContent = await callProvider(backend, prompt, content);
     let sanitized = sanitizeMermaidResponse(updatedContent);
 
     try {
@@ -316,8 +327,7 @@ export async function POST(request: Request) {
 
       for (let attempt = 0; attempt < MAX_SELF_HEAL_ATTEMPTS; attempt += 1) {
         const healed = await attemptSelfHeal(
-          apiKey,
-          storedProvider,
+          backend,
           prompt,
           content,
           sanitized,

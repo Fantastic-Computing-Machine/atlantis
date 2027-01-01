@@ -20,6 +20,9 @@ services:
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
       # Database connection (optional - uses SQLite if not set)
       - DATABASE_URL=${DATABASE_URL:-}
+      - AI_COMPATIBLE_BASE_URL=${AI_COMPATIBLE_BASE_URL:-}
+      - AI_COMPATIBLE_MODEL=${AI_COMPATIBLE_MODEL:-}
+      - AI_COMPATIBLE_API_KEY=${AI_COMPATIBLE_API_KEY:-}
       # AI Configuration (OpenAI or Google AI Studio keys)
       - AI_API_KEY=${AI_API_KEY:-}
       # Live sync transport (socket or polling)
