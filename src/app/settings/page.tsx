@@ -81,6 +81,7 @@ export default function SettingsPage() {
   const [hasExistingKey, setHasExistingKey] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [aiModel, setAiModelLocal] = useState<string | null>(null);
+  const [compatibleOrigin, setCompatibleOrigin] = useState<string | null>();
   const [isKeyFromEnv, setIsKeyFromEnv] = useState(false);
 
   // Advanced settings local state
@@ -233,6 +234,7 @@ export default function SettingsPage() {
           setAiModelLocal(data.aiModel);
           updateSettings({ aiModel: data.aiModel });
         }
+        setCompatibleOrigin(data.compatibleOrigin);
         if (typeof data.fromEnv === 'boolean') {
           setIsKeyFromEnv(data.fromEnv);
         }
@@ -870,9 +872,29 @@ export default function SettingsPage() {
               <CardTitle>AI Settings</CardTitle>
             </div>
             <CardDescription>
-              Add your AI API key to enable assistant mode for Mermaid editing.
+              {compatibleOrigin === undefined
+                ? 'Add your AI API key to enable assistant mode for Mermaid editing.'
+                : 'The server address and API key are set by your administrator.'}
             </CardDescription>
           </CardHeader>
+          {compatibleOrigin !== undefined ? (
+            <CardContent className="space-y-2 text-sm">
+              {compatibleOrigin ? (
+                <>
+                  <p>Diagram text and instructions are sent to</p>
+                  <p className="break-all font-medium">{compatibleOrigin}</p>
+                  <p className="break-all">
+                    Model: <code>{aiModel}</code>
+                  </p>
+                </>
+              ) : (
+                <p role="alert">
+                  AI assistance is disabled. Check AI_COMPATIBLE_BASE_URL, AI_COMPATIBLE_MODEL
+                  and AI_COMPATIBLE_API_KEY on the server.
+                </p>
+              )}
+            </CardContent>
+          ) : (
           <CardContent className="space-y-4">
             {isKeyFromEnv && (
               <div className="rounded-md border border-amber-500/20 bg-amber-500/10 p-3 text-sm">
@@ -969,6 +991,7 @@ export default function SettingsPage() {
               </div>
             )}
           </CardContent>
+          )}
         </Card>
 
         {/* Data Settings */}

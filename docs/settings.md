@@ -23,6 +23,9 @@ Atlantis provides configurable settings accessible via the `/settings` page.
 | Provider | Auto-detect, OpenAI-compatible, or Gemini                     |
 | Model    | Read-only display of the model in use                         |
 
+For a [custom OpenAI-compatible server](AI.md#use-an-openai-compatible-server),
+Settings shows the deployment's destination and model. Change them on the server.
+
 ### Supported Models
 
 - **OpenAI**: `gpt-4o-mini`

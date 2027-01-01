@@ -133,6 +133,9 @@ PORT=8080 ATLANTIS_DATA_DIR=./my-data docker compose up -d
 | `DATABASE_URL` / `DB_CONNECTION` | `file:./data/atlantis.db`         | Connection string; defaults to local SQLite file.                   |
 | `REDIS_URL`                      | None                              | Connection string for Redis cache (e.g. `redis://redis:6379`).      |
 | `AI_API_KEY`                     | None                              | API Key for AI features (OpenAI/Gemini).                            |
+| `AI_COMPATIBLE_BASE_URL` | None | API base for the [custom AI server](AI.md#use-an-openai-compatible-server). |
+| `AI_COMPATIBLE_MODEL` | None | Chat Completions model ID on that server. |
+| `AI_COMPATIBLE_API_KEY` | None | Dedicated key. Set all three variables together. |
 | `PRISMA_AUTO_APPLY`              | `true` (non-prod), `false` (prod) | Auto-runs `prisma db push` on server start to ensure schema exists. |
 | `PRISMA_SKIP_AUTOPUSH`           | `false`                           | Set to `true` to skip all db push/seed operations.                  |
 | `ENABLE_API_ACCESS`              | `false`                           | Set to `true` to enable the REST API and /docs.                     |

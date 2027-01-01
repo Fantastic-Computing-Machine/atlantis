@@ -8,7 +8,7 @@ import {
 } from '@/lib/settings';
 import { logApiError } from '@/lib/logger';
 import { NextResponse } from 'next/server';
-import { OPENAI_MODEL, GEMINI_MODEL } from '@/lib/ai/config';
+import { compatibleEndpoint, OPENAI_MODEL, GEMINI_MODEL } from '@/lib/ai/config';
 
 function resolveModel(
   apiKey: string | null,
@@ -26,6 +26,16 @@ function resolveModel(
 
 export async function GET() {
   try {
+    const custom = compatibleEndpoint();
+    if (custom) {
+      return NextResponse.json({
+        hasKey: custom.valid,
+        provider: 'openai',
+        aiModel: custom.valid ? custom.model : null,
+        compatibleOrigin: custom.valid ? custom.origin : null,
+        fromEnv: true,
+      });
+    }
     const value = await getAiApiKey();
     const provider = await getAiProvider();
     const aiModel = resolveModel(value, provider);
@@ -49,7 +59,7 @@ export async function PUT(request: Request) {
 
   try {
     // Check if key is from environment variable (read-only)
-    if (isAiApiKeyFromEnv()) {
+    if (compatibleEndpoint() || isAiApiKeyFromEnv()) {
       return NextResponse.json(
         { error: 'AI key is configured via environment variable and cannot be modified' },
         { status: 400 }
